@@ -1,0 +1,215 @@
+@model List<EmpleadoDTO>
+<button class="btn btn-sm btn-success" onclick="abrirModalCrear()">
+    <i class="bi bi-plus"></i> Crear Empleado
+</button>
+            
+<h2>Organigrama</h2>
+
+@Html.Partial("_EmpleadoNodo", Model)
+
+<div class="modal fade" id="empleadoModal" tabindex="-1" aria-labelledby="empleadoModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="empleadoModalLabel">Nuevo Empleado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <form id="empleadoForm">
+          <input type="hidden" id="empleadoId" name="id">
+
+          <div class="mb-3">
+            <label for="nombres" class="form-label">Nombres</label>
+            <input type="text" class="form-control" id="nombres" name="nombres" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="apellidos" class="form-label">Apellidos</label>
+            <input type="text" class="form-control" id="apellidos" name="apellidos" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="puesto" class="form-label">Puesto</label>
+            <select class="form-select" id="puesto" name="puesto" required>
+              <option value="">Seleccione un puesto</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="jefe" class="form-label">Jefe</label>
+            <select class="form-select" id="jefe" name="jefe">
+              <option value="">Seleccione un jefe</option>
+            </select>
+          </div>
+
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" id="guardarEmpleado" class="btn btn-primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const API_BASE_URL = "http://localhost:5092"; // <- Cambia por tu API real
+    let modo = "crear"; // Para saber si estamos creando o editando
+
+    // Abrir modal en modo CREAR
+    window.abrirModalCrear = function(jefeId) {
+        const form = document.getElementById("empleadoForm");
+        const empleadoInput = document.getElementById("empleadoId");
+        const puestoSelect = document.getElementById("puesto");
+        const jefeSelect = document.getElementById("jefe");
+
+        if (!form || !empleadoInput || !puestoSelect || !jefeSelect) {
+            console.error("No se encontró el modal o algún input.");
+            return;
+        }
+
+        modo = "crear";
+        form.reset();
+        empleadoInput.value = "";
+        jefeSelect.value = jefeId || "";
+
+        document.getElementById("empleadoModalLabel").innerText = "Crear Empleado";
+
+        cargarPuestos();
+
+        const modal = new bootstrap.Modal(document.getElementById('empleadoModal'));
+        modal.show();
+    }
+
+    // Abrir modal en modo EDITAR
+    window.abrirModalEditar = function(id) {
+        fetch(`${API_BASE_URL}/api/empleados/empleados/${id}`)
+            .then(res => res.json())
+            .then(data => {
+                const form = document.getElementById("empleadoForm");
+                const empleadoInput = document.getElementById("empleadoId");
+                const nombresInput = document.getElementById("nombres");
+                const apellidosInput = document.getElementById("apellidos");
+                const puestoSelect = document.getElementById("puesto");
+                const jefeSelect = document.getElementById("jefe");
+
+                if (!form || !empleadoInput || !nombresInput || !apellidosInput || !puestoSelect || !jefeSelect) {
+                    console.error("No se encontró algún input del modal.");
+                    return;
+                }
+
+                modo = "editar";
+                form.reset();
+
+                empleadoInput.value = data.idEmpleado;
+                nombresInput.value = data.nombres;
+                apellidosInput.value = data.apellidos;
+
+                cargarPuestos(data.puesto, data.idJefe);
+
+                document.getElementById("empleadoModalLabel").innerText = "Editar Empleado";
+
+                const modal = new bootstrap.Modal(document.getElementById('empleadoModal'));
+                modal.show();
+            });
+    }
+
+    // Cargar puestos desde API
+    function cargarPuestos(seleccionado, jefeSeleccionado = null) {
+        fetch(`${API_BASE_URL}/api/puestos`)
+            .then(res => res.json())
+            .then(puestos => {
+                const select = document.getElementById("puesto");
+                select.innerHTML = '<option value="">Seleccione un puesto</option>';
+                puestos.forEach(p => {
+                    const opt = document.createElement("option");
+                    opt.value = p.id;
+                    opt.text = p.descripcionPuesto;
+                    if (seleccionado && p.id === seleccionado) opt.selected = true;
+                    select.appendChild(opt);
+                });
+
+                // Si se pasa un puesto seleccionado (editar), cargar los jefes
+                if (seleccionado) {
+                    cargarJefes(seleccionado, jefeSeleccionado);
+                }
+            });
+    }
+
+    // Cargar jefes desde API según puesto seleccionado
+    function cargarJefes(puestoId, seleccionado = null) {
+        if (!puestoId) return; // No hay puesto, no traemos jefes
+
+        fetch(`${API_BASE_URL}/empleados/jefes?puestoId=${puestoId}`)
+            .then(res => res.json())
+            .then(jefes => {
+                const select = document.getElementById("jefe");
+                select.innerHTML = '<option value="">Seleccione un jefe</option>';
+                jefes.forEach(j => {
+                    const opt = document.createElement("option");
+                    opt.value = j.idEmpleado; // o j.id según tu DTO
+                    opt.text = j.nombreCompleto;
+                    if (seleccionado && j.idEmpleado === seleccionado) opt.selected = true;
+                    select.appendChild(opt);
+                });
+            });
+    }
+
+    // Evento: cuando cambia el puesto, actualizar los jefes
+    const puestoSelect = document.getElementById("puesto");
+    if (puestoSelect) {
+        puestoSelect.addEventListener("change", function() {
+            const puestoId = this.value;
+            cargarJefes(puestoId);
+        });
+    }
+
+document.getElementById("guardarEmpleado").addEventListener("click", function() {
+    const data = {
+        IdEmpleado: document.getElementById("empleadoId").value 
+                        ? parseInt(document.getElementById("empleadoId").value) 
+                        : null,
+        Nombres: document.getElementById("nombres").value,
+        Apellidos: document.getElementById("apellidos").value,
+        Puesto: document.getElementById("puesto").value 
+                        ? parseInt(document.getElementById("puesto").value) 
+                        : null,
+        IdJefe: document.getElementById("jefe").value 
+                        ? parseInt(document.getElementById("jefe").value) 
+                        : null
+    };
+
+    let url = `${API_BASE_URL}/api/empleados`;
+    let method = "POST";
+
+    if (modo === "editar") {
+        url += `/${data.IdEmpleado}`;
+        method = "PUT";
+    }
+
+    fetch(url, {
+        method: method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data) 
+    })
+    .then(res => {
+        if (!res.ok) throw new Error("Error al guardar empleado");
+        return res.json();
+    })
+    .then(() => location.reload())
+    .catch(err => console.error(err));
+});
+
+    // Eliminar empleado
+    window.eliminarEmpleado = function(id) {
+        if (confirm("¿Eliminar empleado?")) {
+            fetch(`${API_BASE_URL}/api/empleados/${id}`, { method: "DELETE" })
+                .then(() => location.reload());
+        }
+    }
+});
+    </script>
+
+

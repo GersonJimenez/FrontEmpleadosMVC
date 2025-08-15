@@ -1,0 +1,42 @@
+@model List<EmpleadoDTO>
+
+<ul>
+@foreach (var emp in Model)
+{
+    <li>
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <strong>@emp.NombreCompleto</strong> - @emp.PuestoDescripcion
+            <button type="button" class="btn btn-sm btn-primary" 
+                    onclick="abrirModalEditar(@emp.IdEmpleado)" 
+                    data-bs-toggle="tooltip" 
+                    data-bs-placement="top" 
+                    title="Editar">
+                <i class="bi bi-pencil"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" 
+                    onclick="eliminarEmpleado(@emp.IdEmpleado)" 
+                    data-bs-toggle="tooltip" 
+                    data-bs-placement="top" 
+                    title="Eliminar">
+                <i class="bi bi-trash"></i>
+            </button>
+
+            @if (emp.Puesto != 1)
+            {
+                <button type="button" class="btn btn-sm btn-success"
+                        onclick="abrirModalCrear(@emp.IdEmpleado)"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                        title="Crear Subordinado">
+                    <i class="bi bi-plus"></i>
+                </button>
+            }
+        </div>
+
+        @if (emp.Subordinados != null && emp.Subordinados.Any())
+        {
+            @Html.Partial("_EmpleadoNodo", emp.Subordinados)
+        }
+    </li>
+}
+</ul>
